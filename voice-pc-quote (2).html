@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bol Ke Bill — Voice PC Quote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#14171C;
+    --panel:#1C2129;
+    --panel-line:#2A3140;
+    --amber:#FFB020;
+    --green:#4ADE80;
+    --red:#F87171;
+    --text:#E8E6E1;
+    --muted:#7A8290;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:32px 16px;
+  }
+  .app{
+    width:100%;
+    max-width:480px;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  h1{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:800;
+    font-size:28px;
+    letter-spacing:-0.01em;
+    margin-bottom:4px;
+  }
+  h1 span{ color:var(--amber); }
+  .sub{
+    color:var(--muted);
+    font-size:14px;
+    margin-bottom:28px;
+    line-height:1.5;
+  }
+
+  /* Mic control */
+  .mic-zone{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:14px;
+    margin-bottom:32px;
+  }
+  .mic-btn{
+    width:88px; height:88px;
+    border-radius:50%;
+    border:2px solid var(--panel-line);
+    background:var(--panel);
+    color:var(--text);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    position:relative;
+    transition:border-color .2s, background .2s;
+  }
+  .mic-btn svg{ width:32px; height:32px; }
+  .mic-btn.listening{
+    border-color:var(--amber);
+    background:#241D12;
+  }
+  .mic-btn.listening::before{
+    content:'';
+    position:absolute;
+    inset:-8px;
+    border-radius:50%;
+    border:2px solid var(--amber);
+    animation:pulse 1.4s ease-out infinite;
+  }
+  @keyframes pulse{
+    0%{ transform:scale(0.9); opacity:0.8; }
+    100%{ transform:scale(1.35); opacity:0; }
+  }
+  .mic-status{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    color:var(--muted);
+    min-height:18px;
+    text-align:center;
+  }
+  .mic-status.live{ color:var(--amber); }
+  .hint{
+    font-size:12px;
+    color:var(--muted);
+    text-align:center;
+    max-width:280px;
+  }
+
+  /* Receipt */
+  .receipt{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:4px;
+    overflow:hidden;
+  }
+  .receipt-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:14px 18px;
+    border-bottom:1px dashed var(--panel-line);
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .history-note{
+    padding:8px 18px;
+    font-size:11px;
+    color:var(--muted);
+    border-bottom:1px solid var(--panel-line);
+    background:#171B22;
+  }
+  .items{
+    list-style:none;
+    min-height:60px;
+  }
+  .item{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:12px 18px;
+    border-bottom:1px solid var(--panel-line);
+    font-family:'JetBrains Mono', monospace;
+    font-size:14px;
+    animation:printIn .25s ease-out;
+  }
+  @keyframes printIn{
+    from{ opacity:0; transform:translateY(-6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .item .name{
+    text-transform:capitalize;
+    color:var(--text);
+  }
+  .item .right{ display:flex; align-items:center; gap:10px; }
+  .item .price{ color:var(--green); }
+  .item .del{
+    background:none; border:none; color:var(--muted);
+    cursor:pointer; font-size:16px; line-height:1;
+    padding:2px 4px;
+  }
+  .item .del:hover{ color:var(--red); }
+  .empty{
+    padding:24px 18px;
+    color:var(--muted);
+    font-size:13px;
+    text-align:center;
+  }
+  .receipt-total{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:18px;
+    border-top:1px dashed var(--panel-line);
+    background:#191D24;
+  }
+  .receipt-total .label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .receipt-total .amount{
+    font-family:'JetBrains Mono', monospace;
+    font-weight:800;
+    font-size:26px;
+    color:var(--amber);
+  }
+  .action-row{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    margin-top:16px;
+    flex-wrap:wrap;
+  }
+  .clear-btn, .export-btn{
+    background:none;
+    font-family:'Inter', sans-serif;
+    font-size:12px;
+    padding:8px 16px;
+    border-radius:20px;
+    cursor:pointer;
+    transition:border-color .2s, color .2s, background .2s;
+  }
+  .clear-btn{
+    border:1px solid var(--panel-line);
+    color:var(--muted);
+  }
+  .clear-btn:hover{ border-color:var(--red); color:var(--red); }
+  .export-btn{
+    border:1px solid var(--green);
+    color:var(--green);
+    font-weight:600;
+  }
+  .export-btn:hover{ background:rgba(74,222,128,0.1); }
+  .export-btn:disabled{
+    opacity:0.4;
+    cursor:not-allowed;
+  }
+
+  .unsupported{
+    background:var(--panel);
+    border:1px solid var(--red);
+    color:var(--text);
+    padding:16px;
+    border-radius:4px;
+    font-size:13px;
+    line-height:1.5;
+    margin-bottom:20px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="eyebrow">Voice Quote Terminal</div>
+  <h1>Bol Ke <span>Bill</span> Banao</h1>
+  <p class="sub">Mic dabao aur bolo — jaise "processor 8000" ya "RAM 3200". Har part receipt mein print ho jayega, total auto jud jayega, aur poora data <strong style="color:var(--text)">1 hafte tak</strong> is browser mein save rahega.</p>
+
+  <div id="unsupportedBox"></div>
+
+  <div class="mic-zone">
+    <button class="mic-btn" id="micBtn" aria-label="Start listening">
+      <svg id="micIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <line x1="12" y1="19" x2="12" y2="23"></line>
+        <line x1="8" y1="23" x2="16" y2="23"></line>
+      </svg>
+    </button>
+    <div class="mic-status" id="micStatus">Tap to speak</div>
+    <div class="hint">Part ka naam bolo, phir price digits mein — e.g. "graphic card 25000"</div>
+  </div>
+
+  <div class="receipt">
+    <div class="receipt-head">
+      <span>PC Build Quote</span>
+      <span id="itemCount">0 items</span>
+    </div>
+    <div class="history-note" id="historyNote"></div>
+    <ul class="items" id="itemsList">
+      <li class="empty" id="emptyMsg">Abhi koi part add nahi hua — mic dabao aur bolna shuru karo</li>
+    </ul>
+    <div class="receipt-total">
+      <span class="label">Total</span>
+      <span class="amount" id="totalAmount">₹0</span>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="export-btn" id="exportBtn">⬇ Excel mein download karo</button>
+    <button class="clear-btn" id="clearBtn">Reset bill</button>
+  </div>
+</div>
+
+<script>
+  const micBtn = document.getElementById('micBtn');
+  const micStatus = document.getElementById('micStatus');
+  const itemsList = document.getElementById('itemsList');
+  const emptyMsg = document.getElementById('emptyMsg');
+  const totalAmount = document.getElementById('totalAmount');
+  const itemCount = document.getElementById('itemCount');
+  const clearBtn = document.getElementById('clearBtn');
+  const unsupportedBox = document.getElementById('unsupportedBox');
+
+  let items = [];
+  let listening = false;
+  const STORAGE_KEY = 'pcQuoteHistory_v1';
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const historyNote = document.getElementById('historyNote');
+  let storageAvailable = true;
+
+  function saveHistory(){
+    if(!storageAvailable) return;
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch(err){
+      storageAvailable = false;
+      historyNote.textContent = 'Storage save nahi ho pa raha (browser settings check karo)';
+    }
+  }
+
+  function loadHistory(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        let arr = JSON.parse(raw);
+        const cutoff = Date.now() - WEEK_MS;
+        const before = arr.length;
+        arr = arr.filter(it => (it.addedAt || 0) >= cutoff);
+        items = arr;
+        if(arr.length !== before) saveHistory(); // cleanup expired entries
+      }
+    } catch(err){
+      storageAvailable = false;
+    }
+    updateHistoryNote();
+  }
+
+  function updateHistoryNote(){
+    if(!storageAvailable){
+      historyNote.textContent = '⚠ Is browser mein history save nahi ho rahi';
+      return;
+    }
+    if(items.length === 0){
+      historyNote.textContent = '📅 1 hafte tak history yaha save rahegi';
+    } else {
+      const oldest = items.reduce((min, it) => Math.min(min, it.addedAt || Date.now()), Date.now());
+      const daysAgo = Math.floor((Date.now() - oldest) / (24*60*60*1000));
+      historyNote.textContent = `📅 History active — sabse purana entry ${daysAgo === 0 ? 'aaj' : daysAgo + ' din pehle'} ka`;
+    }
+  }
+
+  function formatRupee(n){
+    return '₹' + n.toLocaleString('en-IN');
+  }
+
+  function render(){
+    itemsList.innerHTML = '';
+    if(items.length === 0){
+      itemsList.appendChild(emptyMsg);
+    } else {
+      items.forEach((it, idx) => {
+        const li = document.createElement('li');
+        li.className = 'item';
+        li.innerHTML = `
+          <span class="name">${it.name}</span>
+          <span class="right">
+            <span class="price">${formatRupee(it.price)}</span>
+            <button class="del" data-idx="${idx}" aria-label="Remove">✕</button>
+          </span>
+        `;
+        itemsList.appendChild(li);
+      });
+    }
+    const total = items.reduce((sum, it) => sum + it.price, 0);
+    totalAmount.textContent = formatRupee(total);
+    itemCount.textContent = items.length + (items.length === 1 ? ' item' : ' items');
+    updateHistoryNote();
+  }
+
+  itemsList.addEventListener('click', (e) => {
+    if(e.target.classList.contains('del')){
+      const idx = parseInt(e.target.getAttribute('data-idx'));
+      items.splice(idx, 1);
+      render();
+      saveHistory();
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    items = [];
+    render();
+    saveHistory();
+  });
+
+  const exportBtn = document.getElementById('exportBtn');
+  exportBtn.addEventListener('click', () => {
+    if(items.length === 0){
+      micStatus.textContent = 'Pehle koi part bolo, phir export karo';
+      return;
+    }
+    const rows = items.map((it, idx) => ({
+      'S.No': idx + 1,
+      'Part Name': it.name,
+      'Price (₹)': it.price,
+      'Aapne Bola': it.rawSpeech || '',
+      'Time': it.time || ''
+    }));
+    const total = items.reduce((sum, it) => sum + it.price, 0);
+    rows.push({ 'S.No': '', 'Part Name': 'TOTAL', 'Price (₹)': total, 'Aapne Bola': '', 'Time': '' });
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    worksheet['!cols'] = [
+      { wch: 6 }, { wch: 24 }, { wch: 12 }, { wch: 36 }, { wch: 20 }
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'PC Quote');
+
+    const fileName = `PC-Quote-${new Date().toISOString().slice(0,10)}.xlsx`;
+    XLSX.writeFile(workbook, fileName);
+  });
+
+  function parseTranscript(text){
+    // Find last number in the transcript -> treat as price
+    const matches = text.match(/[\d,]+(\.\d+)?/g);
+    if(!matches || matches.length === 0) return null;
+    const priceStr = matches[matches.length - 1].replace(/,/g, '');
+    const price = parseFloat(priceStr);
+    if(isNaN(price) || price <= 0) return null;
+
+    // Remove the price substring from the text to get the name
+    const lastIdx = text.lastIndexOf(matches[matches.length - 1]);
+    let name = (text.slice(0, lastIdx) + text.slice(lastIdx + matches[matches.length - 1].length)).trim();
+    name = name.replace(/^(rupees|rs|inr|for|of)\s+/i, '').replace(/\s+(rupees|rs|inr)$/i, '').trim();
+    if(!name) name = 'Part';
+    return { name, price };
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if(!SpeechRecognition){
+    unsupportedBox.innerHTML = `<div class="unsupported">Yeh browser voice recognition support nahi karta. Chrome (desktop ya Android) use karo best results ke liye.</div>`;
+    micBtn.disabled = true;
+    micBtn.style.opacity = '0.4';
+    micStatus.textContent = 'Mic not supported';
+  } else {
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      listening = true;
+      micBtn.classList.add('listening');
+      micStatus.textContent = 'Sun raha hu... bolo';
+      micStatus.classList.add('live');
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      micBtn.classList.remove('listening');
+      micStatus.classList.remove('live');
+      micStatus.textContent = 'Tap to speak';
+    };
+
+    recognition.onerror = (e) => {
+      listening = false;
+      micBtn.classList.remove('listening');
+      micStatus.classList.remove('live');
+      if(e.error === 'no-speech'){
+        micStatus.textContent = 'Kuch suna nahi, phir try karo';
+      } else if(e.error === 'not-allowed' || e.error === 'permission-denied'){
+        micStatus.textContent = 'Mic permission do';
+      } else {
+        micStatus.textContent = 'Tap to speak';
+      }
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      const parsed = parseTranscript(transcript);
+      if(parsed){
+        parsed.rawSpeech = transcript;
+        parsed.time = new Date().toLocaleString('en-IN');
+        parsed.addedAt = Date.now();
+        items.push(parsed);
+        render();
+        saveHistory();
+        micStatus.textContent = `Add hua: ${parsed.name} — ${formatRupee(parsed.price)}`;
+      } else {
+        micStatus.textContent = `Samjha nahi: "${transcript}" — price bolna mat bhoolo`;
+      }
+    };
+
+    micBtn.addEventListener('click', () => {
+      if(listening){
+        recognition.stop();
+      } else {
+        try{
+          recognition.start();
+        } catch(err){
+          // already started guard
+        }
+      }
+    });
+  }
+
+  loadHistory();
+  render();
+</script>
+</body>
+</html>
